@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Distance & Velocity Plotter</title>
+    <!-- Load Plotly from CDN -->
+    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+    <!-- Load math.js from CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/mathjs@11.8.0/lib/browser/math.min.js"></script>
+  </head>
+  <body>
+    <h1>Distance & Velocity Plotter</h1>
+    <p>We will visualize distance and velocity as functions of time.</p>
+
+    <!-- Input Section -->
+    <div>
+      <label for="equation">Enter Equation (use 't' as variable):</label>
+      <input type="text" id="equation" value="2*t^2 + 3*t + 1" />
+      <br /><br />
+
+      <label for="equation-type">Equation Type:</label>
+      <select id="equation-type">
+        <option value="distance">Distance (s) vs Time</option>
+        <option value="velocity">Velocity (v) vs Time</option>
+      </select>
+      <br /><br />
+
+      <label for="time-range">Time Range (e.g. 0 to 10):</label>
+      <input type="text" id="time-range" value="0 to 10" />
+      <br /><br />
+
+      <button id="plot-btn">Plot Functions</button>
+    </div>
+
+    <hr />
+
+    <!-- Plot Section -->
+    <h2>Velocity vs. Time</h2>
+    <div id="velocity-plot" style="width: 100%; height: 400px"></div>
+
+    <h2>Distance vs. Time</h2>
+    <div id="distance-plot" style="width: 100%; height: 400px"></div>
+
+    <script>
+      // Draw empty plots when the page loads
+      document.addEventListener("DOMContentLoaded", () => {
+        Plotly.newPlot("velocity-plot", [], {
+          title: "Velocity vs. Time",
+          xaxis: { title: "Time (t)" },
+          yaxis: { title: "Velocity (v)" },
+        });
+
+        Plotly.newPlot("distance-plot", [], {
+          title: "Distance vs. Time",
+          xaxis: { title: "Time (t)" },
+          yaxis: { title: "Distance (s)" },
+        });
+
+        // Add button event
+        document
+          .getElementById("plot-btn")
+          .addEventListener("click", plotFunction);
+      });
+
+      function plotFunction() {
+        const eqInput = document.getElementById("equation").value;
+        const type = document.getElementById("equation-type").value;
+        const rangeText = document.getElementById("time-range").value;
+
+        // Parse range
+        let tStart = 0,
+          tEnd = 10;
+        if (rangeText.includes("to")) {
+          const parts = rangeText.split("to");
+          tStart = parseFloat(parts[0]);
+          tEnd = parseFloat(parts[1]);
+        }
+
+        // Generate time values
+        const steps = 100;
+        const dt = (tEnd - tStart) / steps;
+        const tValues = [];
+        const yValues = [];
+
+        for (let t = tStart; t <= tEnd; t += dt) {
+          tValues.push(t);
+          try {
+            const scope = { t: t };
+            const y = math.evaluate(eqInput, scope);
+            yValues.push(y);
+          } catch (err) {
+            yValues.push(NaN);
+          }
+        }
+
+        // Plot depending on type
+        if (type === "distance") {
+          Plotly.newPlot(
+            "distance-plot",
+            [
+              {
+                x: tValues,
+                y: yValues,
+                mode: "lines",
+                name: "s(t)",
+              },
+            ],
+            { title: "Distance vs. Time" }
+          );
+        } else {
+          Plotly.newPlot(
+            "velocity-plot",
+            [
+              {
+                x: tValues,
+                y: yValues,
+                mode: "lines",
+                name: "v(t)",
+              },
+            ],
+            { title: "Velocity vs. Time" }
+          );
+        }
+      }
+    </script>
+  </body>
+</html>
