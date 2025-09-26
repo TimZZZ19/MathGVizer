@@ -6,8 +6,8 @@
     <title>Distance & Velocity Plotter</title>
     <!-- Load Plotly from CDN -->
     <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
-    <!-- Load math.js from CDN -->
-    <script src="https://cdn.jsdelivr.net/npm/mathjs@11.8.0/lib/browser/math.min.js"></script>
+    <!-- Load Math.js from CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/11.8.0/math.min.js"></script>
   </head>
   <body>
     <h1>Distance & Velocity Plotter</h1>
@@ -63,65 +63,138 @@
           .addEventListener("click", plotFunction);
       });
 
-      function plotFunction() {
-        const eqInput = document.getElementById("equation").value;
-        const type = document.getElementById("equation-type").value;
-        const rangeText = document.getElementById("time-range").value;
+      // Handle Plot button click
+      document.getElementById("plot-btn").addEventListener("click", () => {
+        const equation = document.getElementById("equation").value;
+        const eqType = document.getElementById("equation-type").value;
+        const timeRange = document
+          .getElementById("time-range")
+          .value.split("to")
+          .map((s) => parseFloat(s.trim()));
 
-        // Parse range
-        let tStart = 0,
-          tEnd = 10;
-        if (rangeText.includes("to")) {
-          const parts = rangeText.split("to");
-          tStart = parseFloat(parts[0]);
-          tEnd = parseFloat(parts[1]);
-        }
+        const timeStart = timeRange[0];
+        const timeEnd = timeRange[1];
 
-        // Generate time values
-        const steps = 100;
-        const dt = (tEnd - tStart) / steps;
-        const tValues = [];
-        const yValues = [];
+        // --- Case 1: Distance function given ---
+        if (eqType === "distance") {
+          // Distance data
+          const { t, y } = generateData(equation, timeStart, timeEnd);
 
-        for (let t = tStart; t <= tEnd; t += dt) {
-          tValues.push(t);
-          try {
-            const scope = { t: t };
-            const y = math.evaluate(eqInput, scope);
-            yValues.push(y);
-          } catch (err) {
-            yValues.push(NaN);
-          }
-        }
-
-        // Plot depending on type
-        if (type === "distance") {
           Plotly.newPlot(
             "distance-plot",
             [
               {
-                x: tValues,
-                y: yValues,
+                x: t,
+                y: y,
                 mode: "lines",
-                name: "s(t)",
+                name: equation,
               },
             ],
-            { title: "Distance vs. Time" }
+            {
+              title: "Distance vs. Time",
+              xaxis: { title: "Time (t)" },
+              yaxis: { title: "Distance (s)" },
+            }
           );
-        } else {
+
+          // Derive velocity
+          const velocityExpr = math.derivative(equation, "t").toString();
+          const { t: tV, y: v } = generateData(
+            velocityExpr,
+            timeStart,
+            timeEnd
+          );
+
           Plotly.newPlot(
             "velocity-plot",
             [
               {
-                x: tValues,
-                y: yValues,
+                x: tV,
+                y: v,
                 mode: "lines",
-                name: "v(t)",
+                name: velocityExpr,
               },
             ],
-            { title: "Velocity vs. Time" }
+            {
+              title: "Velocity vs. Time",
+              xaxis: { title: "Time (t)" },
+              yaxis: { title: "Velocity (v)" },
+            }
           );
         }
+
+        // --- Case 2: Velocity function given ---
+        else if (eqType === "velocity") {
+          // Velocity data
+          const { t, y } = generateData(equation, timeStart, timeEnd);
+
+          Plotly.newPlot(
+            "velocity-plot",
+            [
+              {
+                x: t,
+                y: y,
+                mode: "lines",
+                name: equation,
+              },
+            ],
+            {
+              title: "Velocity vs. Time",
+              xaxis: { title: "Time (t)" },
+              yaxis: { title: "Velocity (v)" },
+            }
+          );
+
+          // Integrate velocity to distance (numeric integration)
+          let distanceY = [];
+          let cumulative = 0;
+          const step = 0.1;
+          for (let i = 0; i < t.length; i++) {
+            if (i > 0) {
+              let dt = t[i] - t[i - 1];
+              cumulative += ((y[i] + y[i - 1]) / 2) * dt; // trapezoidal rule
+            }
+            distanceY.push(cumulative);
+          }
+
+          Plotly.newPlot(
+            "distance-plot",
+            [
+              {
+                x: t,
+                y: distanceY,
+                mode: "lines",
+                name: "∫ v dt",
+              },
+            ],
+            {
+              title: "Distance vs. Time",
+              xaxis: { title: "Time (t)" },
+              yaxis: { title: "Distance (s)" },
+            }
+          );
+        }
+      });
+
+      //   HELPER FUNCTIONS
+      // Generate data points for a given equation and time range
+      function generateData(equationStr, timeStart, timeEnd, step = 0.1) {
+        // Compile the equation using math.js
+        const expr = math.compile(equationStr);
+
+        const tValues = [];
+        const yValues = [];
+
+        for (let t = timeStart; t <= timeEnd; t += step) {
+          // Evaluate the expression with the current t
+          const scope = { t: t };
+          let y = expr.evaluate(scope);
+
+          tValues.push(t);
+          yValues.push(y);
+        }
+
+        return { t: tValues, y: yValues };
       }
     </script>
   </body>
